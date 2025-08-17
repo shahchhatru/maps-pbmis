@@ -6,7 +6,6 @@ export const useProjectMapAPI = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Helper to build headers with token
   const buildHeaders = () => {
     const token = getAuthToken();
     return {
@@ -15,7 +14,6 @@ export const useProjectMapAPI = () => {
     };
   };
 
-  // 1. Fetch list of projects
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -29,7 +27,7 @@ export const useProjectMapAPI = () => {
         throw new Error(result.message || 'Failed to fetch projects');
       }
 
-      return result.data; // Array of { project_name, project_id }
+      return result.data;
     } catch (err) {
       console.error('fetchProjects error:', err);
       setError(err.message);
@@ -39,31 +37,29 @@ export const useProjectMapAPI = () => {
     }
   }, []);
 
-  // 2. Fetch map types
-  const fetchMapTypes = useCallback(async () => {
+  const fetchMapItemsByProjectId = useCallback(async (projectId) => {
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(BASE_URL + 'mapTypes', {
+      const response = await fetch(`${BASE_URL}maps/${projectId}`, {
         headers: buildHeaders(),
       });
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Failed to fetch map types');
+        throw new Error(result.message || `Failed to fetch map items for project ${projectId}`);
       }
 
-      return result.data; // Array of { id, name, imageLink }
+      return result.data;
     } catch (err) {
-      console.error('fetchMapTypes error:', err);
+      console.error('fetchMapItemsByProjectId error:', err);
       setError(err.message);
-      return null;
+      return [];
     } finally {
       setLoading(false);
     }
   }, []);
 
-  // 3. Add a new map
   const addMap = useCallback(async ({ name, project_id, coordinates, map_type_id }) => {
     setLoading(true);
     setError(null);
@@ -85,7 +81,7 @@ export const useProjectMapAPI = () => {
         throw new Error(result.message || 'Failed to add map');
       }
 
-      return result; // { success, message, data (if any) }
+      return result;
     } catch (err) {
       console.error('addMap error:', err);
       setError(err.message);
@@ -99,7 +95,7 @@ export const useProjectMapAPI = () => {
     loading,
     error,
     fetchProjects,
-    fetchMapTypes,
+    fetchMapItemsByProjectId,
     addMap,
   };
 };

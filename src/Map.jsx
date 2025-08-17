@@ -1,9 +1,12 @@
-import React, { Fragment } from "react";
-import { Map, TileLayer, Polygon } from "react-leaflet";
-
+import React, { Fragment, useEffect, useState } from "react";
+import { Map, TileLayer, Polygon, GeoJSON } from "react-leaflet";
 import DrawTools from "./components/DrawTools";
 import FullscreenControl from "react-leaflet-fullscreen";
 import SaveModal from "./components/saveModal";
+import { useParams } from "react-router-dom";
+import { useProjectMapAPI } from "./hooks/useProjectMapApi";
+import L from 'leaflet';
+import { showToastr } from "./utils/toastr";
 
 const bethanchowk = {
   type: "Feature",
@@ -233,17 +236,93 @@ const polygonPositions = convertCoords(shiftedBethanchowk.geometry.coordinates);
 // Calculate centroid for Bethanchowk center (lat, lng)
 const [centerLat, centerLng] = getPolygonCentroid(shiftedBethanchowk.geometry.coordinates);
 
-const MapPage= () => {
-// const mapConfig = {
-//   lat: 28.3949,  //nepal
-//   lng: 84.1240,   
-//   zoom: 7        
-// };
+const MapPage = () => {
+  const { projectId } = useParams();
+  const [existingLocations, setExistingLocations] = useState([]);
+  const { fetchMapItemsByProjectId } = useProjectMapAPI();
+  
+  useEffect(() => {
+    if (projectId) {
+      fetchMapItemsByProjectId(projectId)
+        .then(data => {
+          setExistingLocations(data);
+          if (data.length > 0) {
+            showToastr(
+              'info', 
+              `This project already has ${data.length} location(s). Click on a marker to edit or delete.`
+            );
+          }
+        })
+        .catch(error => {
+          console.error("Failed to fetch project locations:", error);
+          showToastr('error', 'Failed to load project locations');
+        });
+    }
+  }, [projectId, fetchMapItemsByProjectId]);
+
+  const renderExistingLocations = () => {
+    return existingLocations.map((location, index) => {
+      // Convert coordinates to GeoJSON format
+      const geojsonFeature = {
+        type: "Feature",
+        properties: {
+          name: location.name,
+          type: location.type,
+          category: location.category
+        },
+        geometry: {
+          type: "Point",
+          coordinates: location.coordinates
+        }
+      };
+
+      return (
+        <GeoJSON
+          key={`location-${index}`}
+          data={geojsonFeature}
+          pointToLayer={(feature, latlng) => {
+            return L.marker(latlng, {
+              icon: L.divIcon({
+                className: 'custom-marker',
+                html: `<div class="marker-pin"></div><span>${location.name}</span>`,
+                iconSize: [30, 42],
+                iconAnchor: [15, 42]
+              })
+            });
+          }}
+          onEachFeature={(feature, layer) => {
+            layer.bindPopup(`
+              <div class="location-popup">
+                <h3>${feature.properties.name}</h3>
+                <p>Type: ${feature.properties.type}</p>
+                <p>Category: ${feature.properties.category}</p>
+                <div class="popup-actions">
+                  <button class="edit-btn">Edit</button>
+                  <button class="delete-btn">Delete</button>
+                </div>
+              </div>
+            `);
+            
+            layer.on('popupopen', () => {
+              document.querySelector('.edit-btn').addEventListener('click', () => {
+                console.log('Edit location:', location);
+                // Implement edit functionality
+              });
+              
+              document.querySelector('.delete-btn').addEventListener('click', () => {
+                console.log('Delete location:', location);
+                // Implement delete functionality
+              });
+            });
+          }}
+        />
+      );
+    });
+  };
 
   return (
     <Fragment>
       <div id="map-wrapper" style={{ height: "100vh", width: "100%" }}>
-        {/* <Map center={[mapConfig.lat, mapConfig.lng]} zoom={mapConfig.zoom}> */}
         <Map center={[centerLat, centerLng]} zoom={12}>
           <FullscreenControl position="topleft" />
           <DrawTools />
@@ -252,6 +331,8 @@ const MapPage= () => {
             attribution="© OpenStreetMap contributors"
           />
           
+          {/* Render existing locations */}
+          {renderExistingLocations()}
           {/* <Polygon
             positions={polygonPositions}
             pathOptions={{
